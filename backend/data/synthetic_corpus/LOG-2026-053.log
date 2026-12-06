@@ -1,0 +1,25 @@
+---
+{
+  "doc_id": "LOG-2026-053",
+  "doc_type": "log",
+  "title": "postgres-orders incident trace — Orders lock contention during persistence",
+  "env": "sandbox",
+  "service": "postgres-orders",
+  "related_services": [
+    "checkout-api"
+  ],
+  "created_at": "2026-11-27",
+  "last_updated": "2026-11-30",
+  "lifecycle_status": "active",
+  "supersedes_doc_id": null,
+  "root_cause_class": "order-lock-contention",
+  "fix_applied": null,
+  "action_polarity": null
+}
+---
+
+00:00 postgres-orders tuple lock acquired
++02m15s postgres-orders SQLSTATE 55P03 lock timeout
++03m30s checkout-api order persistence timeout
+
+Observer annotation: The lock snapshot identified a long-lived transaction blocking order-row updates. Waiters shared one relation and the wait_event_type was Lock.

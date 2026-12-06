@@ -1,0 +1,25 @@
+---
+{
+  "doc_id": "LOG-2026-060",
+  "doc_type": "log",
+  "title": "redis-session incident trace — Cache flushing amplified the session refill stampede",
+  "env": "sandbox",
+  "service": "redis-session",
+  "related_services": [
+    "auth-service"
+  ],
+  "created_at": "2026-11-20",
+  "last_updated": "2026-11-23",
+  "lifecycle_status": "active",
+  "supersedes_doc_id": null,
+  "root_cause_class": "cache-stampede",
+  "fix_applied": null,
+  "action_polarity": null
+}
+---
+
+00:00 redis-session cold keyspace misses
++02m15s redis-session concurrent refill fan-out
++03m30s auth-service backing store saturated
+
+Observer annotation: keyspace_misses rose sharply as hundreds of callers refilled the same cold keys. Backend fan-out increased while the Redis client count remained below its limit.

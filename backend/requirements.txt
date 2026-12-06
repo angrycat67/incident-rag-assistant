@@ -1,0 +1,3 @@
+-r requirements-demo.txt
+qdrant-client[fastembed]>=1.14.1,<2
+ollama>=0.5,<1

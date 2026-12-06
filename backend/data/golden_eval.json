@@ -1,0 +1,288 @@
+[
+  {
+    "id": "Q01",
+    "service": "redis-session",
+    "symptoms": "Redis has 64 clients and new connections are being rejected.",
+    "logs": "00:00 redis-session connection limit reached\n+02m15s auth-service connection pool exhausted\n+03m30s checkout-api HTTP 504",
+    "relevant_doc_ids": [
+      "INC-2026-101"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q02",
+    "service": "checkout-api",
+    "symptoms": "Checkout returns HTTP 504 after Redis reports its single-node connection ceiling.",
+    "logs": "+02m15s auth-service connection pool exhausted",
+    "relevant_doc_ids": [
+      "PM-2026-032"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q03",
+    "service": "auth-service",
+    "symptoms": "AUTH_POOL_WAIT rose despite normal token validation and successful Redis probes.",
+    "logs": "00:00 auth-service AUTH_POOL_WAIT\n+02m15s auth-service connection pool exhausted\n+03m30s checkout-api HTTP 504",
+    "relevant_doc_ids": [
+      "PM-2026-033"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q04",
+    "service": "auth-service",
+    "symptoms": "The lease gauge stays at sixteen after identity request spans finish.",
+    "logs": "+02m15s auth-service connection pool exhausted",
+    "relevant_doc_ids": [
+      "INC-2026-112"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q05",
+    "service": "postgres-orders",
+    "symptoms": "Order updates wait for one relation lock and return SQLSTATE 55P03.",
+    "logs": "00:00 postgres-orders tuple lock acquired\n+02m15s postgres-orders SQLSTATE 55P03 lock timeout\n+03m30s checkout-api order persistence timeout",
+    "relevant_doc_ids": [
+      "PM-2026-034"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q06",
+    "service": "checkout-api",
+    "symptoms": "Order persistence timed out behind a long-lived blocking transaction.",
+    "logs": "+02m15s postgres-orders SQLSTATE 55P03 lock timeout",
+    "relevant_doc_ids": [
+      "INC-2026-103"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q07",
+    "service": "gateway-api",
+    "symptoms": "GW_QUEUE_FULL occurs before any upstream span starts.",
+    "logs": "00:00 gateway-api pending dispatch high-water mark\n+02m15s gateway-api GW_QUEUE_FULL\n+03m30s gateway-api HTTP 503",
+    "relevant_doc_ids": [
+      "PM-2026-035"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q08",
+    "service": "gateway-api",
+    "symptoms": "At ingress the dispatch queue passed 96 pending requests.",
+    "logs": "+02m15s gateway-api GW_QUEUE_FULL",
+    "relevant_doc_ids": [
+      "RB-2026-013"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q09",
+    "service": "redis-session",
+    "symptoms": "A sandbox session cache was OOMKilled near a 256 MiB ceiling.",
+    "logs": "00:00 redis-session RSS at cgroup ceiling\n+02m15s redis-session OOMKilled\n+03m30s auth-service session lookup unavailable",
+    "relevant_doc_ids": [
+      "PM-2026-036"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q10",
+    "service": "auth-service",
+    "symptoms": "Session lookups failed after an upstream cgroup reported oom_kill.",
+    "logs": "+02m15s redis-session OOMKilled",
+    "relevant_doc_ids": [
+      "LOG-2026-055"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q11",
+    "service": "auth-service",
+    "symptoms": "JWT_NBF rejects only fresh tokens and verifier time lags the issuer.",
+    "logs": "00:00 auth-service verifier clock offset\n+02m15s auth-service JWT_NBF token not yet valid\n+03m30s gateway-api HTTP 401",
+    "relevant_doc_ids": [
+      "PM-2026-037"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q12",
+    "service": "gateway-api",
+    "symptoms": "Users see HTTP 401 on freshly issued credentials with future not-before fields.",
+    "logs": "+02m15s auth-service JWT_NBF token not yet valid",
+    "relevant_doc_ids": [
+      "LOG-2026-056"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q13",
+    "service": "checkout-api",
+    "symptoms": "BUDGET_EXHAUSTED happens before serialization on an otherwise healthy request.",
+    "logs": "00:00 checkout-api remaining budget low\n+02m15s checkout-api BUDGET_EXHAUSTED\n+03m30s checkout-api request deadline exceeded",
+    "relevant_doc_ids": [
+      "PM-2026-038"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q14",
+    "service": "checkout-api",
+    "symptoms": "The serialized checkout spans consume all 400 milliseconds.",
+    "logs": "+02m15s checkout-api BUDGET_EXHAUSTED",
+    "relevant_doc_ids": [
+      "RB-2026-016"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q15",
+    "service": "redis-session",
+    "symptoms": "Cold session keys triggered a burst of concurrent refills and backing store load.",
+    "logs": "00:00 redis-session cold keyspace misses\n+02m15s redis-session concurrent refill fan-out\n+03m30s auth-service backing store saturated",
+    "relevant_doc_ids": [
+      "PM-2026-041"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": [
+      "RB-2024-019",
+      "PM-2026-041"
+    ]
+  },
+  {
+    "id": "Q16",
+    "service": "redis-session",
+    "symptoms": "The old cache-flush advice is disputed after keyspace misses and refill fan-out.",
+    "logs": "+02m15s redis-session concurrent refill fan-out",
+    "relevant_doc_ids": [
+      "PM-2026-041"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": [
+      "RB-2024-019",
+      "PM-2026-041"
+    ]
+  },
+  {
+    "id": "Q17",
+    "service": "payment-worker",
+    "symptoms": "Settlement consumer lag precedes ACK_DEADLINE and payment redelivery.",
+    "logs": "00:00 payment-worker settlement consumer lag\n+02m15s payment-worker ACK_DEADLINE\n+03m30s payment-worker settlement redelivery",
+    "relevant_doc_ids": [
+      "PM-2026-040"
+    ],
+    "expected_fallback": true,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q18",
+    "service": "payment-worker",
+    "symptoms": "Receipts from the remote batch window never arrive before the broker deadline.",
+    "logs": "+02m15s payment-worker ACK_DEADLINE",
+    "relevant_doc_ids": [
+      "INC-2026-109"
+    ],
+    "expected_fallback": true,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q19",
+    "service": "postgres-orders",
+    "symptoms": "Look for a time-ordered capture of a tuple lock followed by 55P03.",
+    "logs": "00:00 postgres-orders tuple lock acquired\n+02m15s postgres-orders SQLSTATE 55P03 lock timeout\n+03m30s checkout-api order persistence timeout",
+    "relevant_doc_ids": [
+      "LOG-2026-053"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q20",
+    "service": "gateway-api",
+    "symptoms": "Dispatch pending requests grow before ingress returns 503.",
+    "logs": "+02m15s gateway-api GW_QUEUE_FULL",
+    "relevant_doc_ids": [
+      "LOG-2026-054"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q21",
+    "service": "checkout-api",
+    "symptoms": "Session clients hit maxclients, then identity waiters rise, then checkout times out.",
+    "logs": "00:00 redis-session connection limit reached\n+02m15s auth-service connection pool exhausted\n+03m30s checkout-api HTTP 504",
+    "relevant_doc_ids": [
+      "LOG-2026-051"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q22",
+    "service": "redis-session",
+    "symptoms": "Container RSS approached the memory ceiling while client connections stayed low.",
+    "logs": "+02m15s redis-session OOMKilled",
+    "relevant_doc_ids": [
+      "INC-2026-115"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q23",
+    "service": "auth-service",
+    "symptoms": "Previously issued tokens work but recently minted ones are not yet valid.",
+    "logs": "00:00 auth-service verifier clock offset\n+02m15s auth-service JWT_NBF token not yet valid\n+03m30s gateway-api HTTP 401",
+    "relevant_doc_ids": [
+      "RB-2026-015"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q24",
+    "service": "checkout-api",
+    "symptoms": "The checkout parent deadline expired after sequential downstream requests.",
+    "logs": "+02m15s checkout-api BUDGET_EXHAUSTED",
+    "relevant_doc_ids": [
+      "LOG-2026-057"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": []
+  },
+  {
+    "id": "Q25",
+    "service": "auth-service",
+    "symptoms": "Identity shows AUTH_POOL_WAIT with all handles leased; the session client limit could also explain the wait.",
+    "logs": "00:00 auth-service AUTH_POOL_WAIT\n+02m15s auth-service connection pool exhausted\n+03m30s checkout-api HTTP 504",
+    "relevant_doc_ids": [
+      "PM-2026-033"
+    ],
+    "expected_fallback": false,
+    "expected_conflict_docs": [],
+    "feedback": {
+      "primary_cause": "auth-pool-exhaustion",
+      "secondary_cause": "redis-client-limit",
+      "output": "Auth handles returned normally during sampling. Redis refused new session clients at maxclients=64."
+    }
+  }
+]

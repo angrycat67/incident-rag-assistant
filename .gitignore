@@ -1,0 +1,12 @@
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+*.tsbuildinfo
+qdrant_storage/
+.env
+*.log
+!backend/data/synthetic_corpus/*.log
+.model-cache/

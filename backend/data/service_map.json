@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "service": "gateway-api",
+      "depends_on": [
+        "checkout-api",
+        "auth-service"
+      ],
+      "team": "team-edge",
+      "tier": "tier-1"
+    },
+    {
+      "service": "checkout-api",
+      "depends_on": [
+        "auth-service",
+        "redis-session",
+        "postgres-orders"
+      ],
+      "team": "team-checkout",
+      "tier": "tier-1"
+    },
+    {
+      "service": "auth-service",
+      "depends_on": [
+        "redis-session"
+      ],
+      "team": "team-identity",
+      "tier": "tier-1"
+    },
+    {
+      "service": "redis-session",
+      "depends_on": [],
+      "team": "team-core-data",
+      "tier": "tier-2"
+    },
+    {
+      "service": "payment-worker",
+      "depends_on": [],
+      "team": "team-payments",
+      "tier": "tier-2"
+    },
+    {
+      "service": "postgres-orders",
+      "depends_on": [],
+      "team": "team-core-data",
+      "tier": "tier-1"
+    }
+  ]
+}

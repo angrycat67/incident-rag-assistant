@@ -1,0 +1,23 @@
+---
+{
+  "doc_id": "LOG-2026-059",
+  "doc_type": "log",
+  "title": "payment-worker incident trace — Settlement batch delay and acknowledgement loss",
+  "env": "prod",
+  "service": "payment-worker",
+  "related_services": [],
+  "created_at": "2026-11-21",
+  "last_updated": "2026-11-24",
+  "lifecycle_status": "active",
+  "supersedes_doc_id": null,
+  "root_cause_class": "payment-ack-lag",
+  "fix_applied": null,
+  "action_polarity": null
+}
+---
+
+00:00 payment-worker settlement consumer lag
++02m15s payment-worker ACK_DEADLINE
++03m30s payment-worker settlement redelivery
+
+Observer annotation: The production settlement consumer fell behind while acknowledgements from its remote batch window remained outstanding. Consumer lag rose before redelivery.
