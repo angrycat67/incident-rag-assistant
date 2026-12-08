@@ -18,7 +18,7 @@ export type ComparableCase = {
 export type Decision = 'confirmed' | 'ruled_out'
 export type Hypothesis = {
   node_id: string; parent_id: string | null; rank: number; status: 'pending' | Decision;
-  confidence: number; hypothesis: string; citations: Citation[];
+  confidence: number; hypothesis: string; service: string; citations: Citation[];
   read_only_check: { description: string; command: string; expected_if_true: string; is_mutating: false };
   operator_notes: string | null; pasted_output: string | null;
 }

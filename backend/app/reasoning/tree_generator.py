@@ -13,6 +13,12 @@ from app.schemas import (ChunkPayload, ComparableCase, ConflictAlert, IncidentCo
 
 # Each entry describes an observable signature that can discriminate a historical cause.
 SIGNALS = {
+    "auth-container-memory": ("The auth container may be restarting at its memory limit",
+                              "Check the auth container's last termination reason, restart count and memory limit."),
+    "orders-database-unavailable": ("The orders database may be unavailable to checkout",
+                                    "A fresh direct database connection from checkout fails during the timeouts."),
+    "orders-connection-leak": ("Checkout may be leaving database connections open",
+                               "New connections fail while idle sessions from completed requests occupy the slots."),
     "redis-client-limit": ("Session connections may have reached the client limit",
                            "Rejected connections rise while the number of open clients stays at the configured ceiling."),
     "auth-pool-exhaustion": ("Authentication requests may be waiting for a pooled connection",
@@ -159,7 +165,7 @@ def generate_tree(context: IncidentContext, cases: list[ComparableCase], chunks:
             if timeline:
                 event = timeline[0]
                 observation = f"Compare the first historical signal on {event.service} ({event.signature}) with the start of the incident."
-            root_check = "events" if cause == "redis-memory-pressure" else "logs"
+            root_check = "events" if cause in {"redis-memory-pressure", "auth-container-memory"} else "logs"
             if any(r.doc_id in conflicting_ids for r in rows):
                 child_title = "Which event occurred first in the conflicting histories?"
                 observation = f"Compare the order of events in the conflicting histories. {signal}"

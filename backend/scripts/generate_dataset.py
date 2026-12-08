@@ -23,6 +23,66 @@ class Case:
 
 
 CASES = {
+    "redis50": Case(
+        "redis-session", "redis-client-limit",
+        "A login test loop opened fresh Redis clients on every request. Checkout began returning HTTP 504.",
+        "The small sandbox was configured for 50 connections. At 50 of 50 clients the next login "
+        "received max number of clients reached. The test runner owned the repeated connections.",
+        "Session keys were warm. Clearing cached values would leave all 50 connections occupied. "
+        "The cache-clearing review PM-2026-041 explains the risk of concurrent refills.",
+        "Connection reuse reduced the number of simultaneous session clients.",
+        ("00:00 redis-session connected_clients=50 maxclients=50 rejected_connections rising",
+         "+01m auth-service session lookup waiting for Redis",
+         "+02m checkout-api HTTP 504 waiting for auth"),
+    ),
+    "auth_oom": Case(
+        "auth-service", "auth-container-memory",
+        "After an auth rollout, the checkout order-writer probe timed out and the auth pod became unavailable.",
+        "At steady traffic the auth process repeatedly grew from 110 MiB to its 256 MiB memory limit. "
+        "Kubernetes recorded OOMKilled and the restart count increased. A fresh order write succeeded "
+        "when tested directly against the database in the same minute.",
+        "The out-of-memory terminations explain the restarts. Repeated growth suggests a leak; "
+        "a heap profile is needed to identify retained objects.",
+        "The auth team found retained request buffers in a heap profile and corrected their lifetime.",
+        ("00:00 auth-service readiness probe missed during rollout",
+         "+01m checkout-api order-writer probe timed out",
+         "+02m auth-service pod restart count increased"),
+    ),
+    "db_down": Case(
+        "postgres-orders", "orders-database-unavailable",
+        "The checkout order-writer probe timed out. Engineers suspected the single sandbox orders database was unavailable.",
+        "Fresh connections from checkout failed, including a direct probe against the orders database. "
+        "Existing connections also stopped responding while the database process was down.",
+        "In this past outage auth stayed ready. A successful direct order write during the timeout "
+        "would rule out this database outage.",
+        "The database owner restored the failed instance.",
+        ("00:00 postgres-orders database probe unavailable",
+         "+01m checkout-api order-writer probe timed out",
+         "+02m postgres-orders new connection refused"),
+    ),
+    "db_slots": Case(
+        "postgres-orders", "orders-connection-leak",
+        "Checkout could not save new orders on a single sandbox database. An existing database connection could still read an order.",
+        "All 20 connection slots were occupied. New connections failed with SQLSTATE 53300: too many connections. "
+        "Traces showed checkout's error path returned without closing its connection. Idle sessions "
+        "from those completed requests accumulated on the one server.",
+        "An existing connection completed a read in 3 ms. There was no database failover in this single-server sandbox.",
+        "Checkout returned its borrowed database connection when an order request finished.",
+        ("00:00 postgres-orders idle sessions rising connections=20/20",
+         "+01m postgres-orders existing connection read succeeded",
+         "+02m checkout-api cannot save new orders SQLSTATE 53300 too many connections"),
+    ),
+    "prod_db": Case(
+        "postgres-orders", "database-primary-failure",
+        "Checkout cannot save new orders. The production orders cluster lost its primary server.",
+        "The cluster had ten database servers. Existing and new connections failed during the primary election.",
+        "The server logs showed a failover and spare connection capacity.",
+        "A standby took over and the writer reconnected.",
+        ("00:00 postgres-orders primary server stopped",
+         "+01m postgres-orders standby election started",
+         "+02m checkout-api cannot save new orders"),
+        "prod",
+    ),
     "redis": Case(
         "redis-session", "redis-client-limit",
         "Checkout requests returned HTTP 504 after session lookups began to stall.",
@@ -154,6 +214,11 @@ TICKETS = [
     ("INC-2026-113", "locks", "Sandbox transaction held the orders relation"),
     ("INC-2026-114", "edge", "Synthetic traffic saturated gateway dispatch"),
     ("INC-2026-115", "memory", "Cache RSS rose ahead of OOMKilled"),
+    ("INC-2026-116", "redis50", "Login test filled all 50 sandbox Redis connections"),
+    ("INC-2026-117", "auth_oom", "Auth pod kept restarting after the rollout"),
+    ("INC-2026-118", "db_down", "Checkout order-writer probe timed out during a database outage"),
+    ("INC-2026-119", "db_slots", "Checkout cannot save new orders on the single sandbox server"),
+    ("INC-2026-120", "prod_db", "Checkout cannot save new orders after losing the production primary"),
 ]
 POSTMORTEMS = [
     ("PM-2026-032", "redis", "Why session connections ran out"),
@@ -178,6 +243,8 @@ RUNBOOKS = [
     ("RB-2026-017", "region", "Inspect production regional handoff history"),
     ("RB-2026-018", "payment", "Trace settlement consumer lag"),
     ("RB-2024-019", "stampede", "Legacy response to cold session keys"),
+    ("RB-2026-020", "auth_oom", "Inspect auth pod restart history and its memory limit"),
+    ("RB-2026-021", "db_slots", "Compare existing and new database connections"),
 ]
 LOGS = [
     (f"LOG-2026-{i:03}", key, f"{CASES[key].service} incident trace — {title}")
@@ -201,6 +268,11 @@ FIELD_NOTES = {
     "INC-2026-113": "A 43-second transaction held the row lock; the eight waiting sandbox orders had distinct trace IDs.",
     "INC-2026-114": "Dispatch latency increased during the synthetic burst while the downstream handler stayed below 25 ms.",
     "INC-2026-115": "The final memory sample was 254 MiB; only 12 of 64 client slots were occupied.",
+    "INC-2026-116": "The refusal counter rose as the test loop requested its 51st connection.",
+    "INC-2026-117": "Two consecutive auth processes ended at 256 MiB; both last termination records said OOMKilled.",
+    "INC-2026-118": "The operator could reproduce the failed write with a direct database connection.",
+    "INC-2026-119": "The idle sessions still carried request IDs that checkout had already marked finished.",
+    "INC-2026-120": "Production reported a change of primary; the sandbox topology has no standby.",
 }
 
 
@@ -246,6 +318,12 @@ def document(doc_id, kind, key, title, index):
         body = (f"# {title}\n\n## Impact and cause\n{case.symptom} {case.evidence}\n\n"
                 f"## Timeline\n```text\n{logs}\n```\n\n## Review findings\n"
                 f"{case.exclusion} {case.historical_fix}{conclusion}")
+        if doc_id == "PM-2026-041":
+            body += ("\n\n## Applying this finding to a 50-connection login test\n"
+                     "In the later sandbox login test, connected_clients=50 and maxclients=50. Redis rejected "
+                     "new connections, auth waited for session lookups, and checkout returned HTTP 504. "
+                     "The old suggestion to clear the cache would leave the 50 client slots occupied. "
+                     "Clearing warm keys during the earlier rehearsal sent a burst of reads to the backing store.")
     elif archived:
         body = (f"# {title}\n\n## Withdrawn guidance\nThe 2024 rehearsal runbook advised FLUSHALL "
                 "for a sudden rise in session keyspace misses and refill concurrency. "
@@ -330,4 +408,5 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=DATA_DIR)
     destination = parser.parse_args().out
     generate(destination)
-    print(f"Wrote 45 synthetic documents, 6 services and 25 labeled queries to {destination}")
+    print(f"Wrote {len(TICKETS) + len(POSTMORTEMS) + len(RUNBOOKS) + len(LOGS)} synthetic documents, "
+          f"{len(topology()['nodes'])} services and {len(QUESTIONS)} labeled queries to {destination}")

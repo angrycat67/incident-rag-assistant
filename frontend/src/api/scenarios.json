@@ -1,0 +1,33 @@
+[
+  {
+    "id": "redis-50",
+    "title": "Redis · 50 connections during a login test",
+    "service": "checkout-api",
+    "symptoms": "A sandbox login test loop opens a fresh Redis client on each pass. At 50 of 50 connections the next login receives “max number of clients reached”. Auth session lookups wait, then checkout times out. Existing sessions still read warm keys.",
+    "logs": "00:00 redis-session connected_clients=50 maxclients=50 rejected_connections rising\n+01m auth-service session lookup waiting for Redis\n+02m checkout-api HTTP 504 waiting for auth",
+    "observations": {
+      "redis-session": "+02m redis-session 50/50 client slots occupied; the login test runner owns 46 open connections. New connections are rejected while existing clients still read warm keys."
+    }
+  },
+  {
+    "id": "auth-restarts",
+    "title": "Kubernetes · checkout timeouts after an auth rollout",
+    "service": "checkout-api",
+    "symptoms": "Checkout reports that the orders database is unavailable. Its order-writer probe timed out during the rollout. A direct write from checkout has not been tested yet. The auth readiness check is intermittent.",
+    "logs": "+01m checkout-api order-writer probe timed out",
+    "observations": {
+      "postgres-orders": "+01m postgres-orders checkout opened a fresh connection and wrote a test order in 4 ms during the timeouts. No requests were waiting for a connection.",
+      "auth-service": "00:00 auth-service last termination reason=OOMKilled at the 256 MiB container limit\n+01m checkout-api HTTP 504 waiting for auth to restart\n+04m auth-service memory climbed from 108 to 256 MiB at steady traffic; OOMKilled again"
+    }
+  },
+  {
+    "id": "postgres-slots",
+    "title": "Postgres · one server runs out of connections",
+    "service": "checkout-api",
+    "symptoms": "Checkout cannot save new orders on our single sandbox database server. A teammate with an existing connection can still read orders. New connections fail with too many connections.",
+    "logs": "00:00 postgres-orders idle sessions rising connections=20/20\n+01m postgres-orders existing connection read succeeded\n+02m checkout-api cannot save new orders SQLSTATE 53300 too many connections",
+    "observations": {
+      "postgres-orders": "+03m postgres-orders 20/20 slots occupied; an existing connection read an order in 3 ms. Idle connections trace back to completed checkout requests whose error path never closed them."
+    }
+  }
+]

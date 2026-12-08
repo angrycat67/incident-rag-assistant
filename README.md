@@ -60,7 +60,19 @@ RAG_MODE=live .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8
 
 Open [the live workspace](http://127.0.0.1:8011) or [the Qdrant dashboard](http://localhost:6333/dashboard). The live API also accepts `POST /api/ingest` to rebuild the index from the configured corpus. `QDRANT_URL`, `QDRANT_COLLECTION`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `RECENCY_HALF_LIFE_DAYS` and `FALLBACK_THRESHOLD` override the defaults in `backend/app/config.py`.
 
-## Try three investigations
+## Demonstrate an incident in live mode
+
+Open [Incident details in the live workspace](http://127.0.0.1:8011/#incident-details) and check that the header says **Live mode**. Pick **Load an incident scenario**, review the editable symptoms and logs, then select **Run investigation**. All three start at checkout, where the user sees the failure. Qdrant retrieves the evidence and Qwen generates hypotheses from that evidence. The incident inputs and follow-up measurements are synthetic.
+
+| Scenario | What to show |
+| --- | --- |
+| Redis · 50 connections during a login test | Follow Redis rejections through auth to checkout. Under **Conflicting guidance**, open RB-2024-019 and PM-2026-041. Clearing the cache would leave the 50 slots occupied. The newer report records how clearing warm keys overwhelmed the backing store. |
+| Kubernetes · checkout timeouts after an auth rollout | Open the orders database hypothesis, choose **Use simulated postgres-orders observation**, then **Rule out**. The probe wrote an order during the outage. Inspect the auth hypothesis, load its simulated observation and **Confirm** the out-of-memory restarts. Open **Escalation report** to show both decisions and measurements. |
+| Postgres · one server runs out of connections | Open the sandbox case about new writes failing while existing connections still work. Inspect the 20 occupied slots and the checkout connections left open after requests finished. A similar production primary-failure ticket exists in the corpus. The environment filter keeps it out when sandbox precedent is sufficient. |
+
+You can edit any input or paste your own diagnostic output. Each **Run investigation** starts a fresh investigation. **Confirm** and **Rule out** update its current session. After pulling these scenarios into an existing installation, rebuild the frontend and rerun ingestion using the commands above.
+
+## Try three investigations in the retrieval workspace
 
 | Reported service | Symptoms or action | What to inspect |
 | --- | --- | --- |
@@ -90,7 +102,7 @@ Open [the live workspace](http://127.0.0.1:8011) or [the Qdrant dashboard](http:
 
 ## Test and reproduce
 
-The committed corpus contains 15 tickets, 10 postmortems, 10 runbooks and 10 log excerpts across six services. To regenerate data, run the generator before rebuilding the live index. The evaluation runner checks the selected API mode and compares results with 25 labeled queries.
+The committed corpus contains 20 tickets, 10 postmortems, 12 runbooks and 10 log excerpts across six services. To regenerate data, run the generator before rebuilding the live index. The evaluation runner checks the selected API mode and compares results with 25 labeled queries.
 
 ```powershell
 # From backend
@@ -105,7 +117,7 @@ The benchmark reports sandbox Recall@5 and MRR, environment leakage, fallback wa
 
 For a long live benchmark, add `--checkpoint "$env:TEMP\incident-atlas-eval.json"`. A resumed run revalidates matching pending sessions against the original corpus and regenerates any missing or previously decided cases.
 
-### Verified on the bundled corpus
+### Original 45-document benchmark
 
 The local acceptance run covered 23 sandbox queries and two production-fallback queries. Live generation used Qwen 2.5 1.5B on CPU. After a workstation pause, the benchmark revalidated 20 completed live sessions and ran the remaining five.
 

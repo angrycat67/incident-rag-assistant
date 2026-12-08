@@ -149,6 +149,7 @@ textarea {resize:vertical;min-height:50px}
 .conflict-sources {display:grid;gap:5px;margin-top:8px}
 .conflict-sources>div {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .conflict-sources small {color:var(--muted);font-size:11px}
+.conflict-source-title {flex-basis:100%;font-size:13px;color:var(--ink)}
 .citations {display:flex;gap:5px;flex-wrap:wrap}
 .source-chip {font:400 10.5px var(--mono);padding:3px 6px;border-radius:4px;background:#eff4ed;border:1px solid #d5e0d3;color:#365a3e;overflow-wrap:anywhere}
 .tree-node>summary,.subnode>summary {list-style:none;display:flex;align-items:center;gap:12px;padding:14px 20px}

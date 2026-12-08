@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -28,6 +30,33 @@ def client(monkeypatch):
     routes.sessions.clear()
     with TestClient(app) as client:
         yield client
+
+
+@pytest.mark.parametrize("scenario", json.loads((
+    Path(__file__).resolve().parents[2] / "frontend/src/api/scenarios.json"
+).read_text(encoding="utf-8")), ids=lambda scenario: scenario["id"])
+def test_workspace_scenario_retrieves_its_evidence(client, scenario):
+    response = client.post("/api/investigate", json={k: scenario[k] for k in ("service", "symptoms", "logs")})
+    assert response.status_code == 200, response.text
+    state = response.json()
+    cases = state["comparable_cases"]
+    assert all(c["env"] == "sandbox" for c in cases)
+    if scenario["id"] == "redis-50":
+        assert cases[0]["doc_id"] == "INC-2026-116"
+        assert any(a["classification"] == "conflicting" and set(a["doc_ids"]) == {"RB-2024-019", "PM-2026-041"}
+                   for a in state["conflict_alerts"])
+    elif scenario["id"] == "auth-restarts":
+        db, auth = state["investigation_tree"][:2]
+        assert [db["root_cause_class"], auth["root_cause_class"]] == ["orders-database-unavailable", "auth-container-memory"]
+        revised = client.post("/api/feedback", json={
+            "session_id": state["session_id"], "node_id": db["node_id"], "decision": "ruled_out",
+            "pasted_output": scenario["observations"]["postgres-orders"],
+        })
+        assert revised.status_code == 200, revised.text
+        assert revised.json()["investigation_tree"][0]["node_id"] == auth["node_id"]
+    else:
+        assert cases[0]["doc_id"] == "INC-2026-119"
+        assert not state["cross_env_fallback_warning"]
 
 
 @pytest.mark.parametrize("command", [

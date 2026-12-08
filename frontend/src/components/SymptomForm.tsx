@@ -1,19 +1,26 @@
 import { useId } from 'react'
-import { ArrowRight, Check, ClipboardList, FlaskConical, LoaderCircle, RotateCcw, Terminal, ChevronDown } from 'lucide-react'
-import { sample, type Service, type SymptomInput } from '../api/client'
+import { ArrowRight, ClipboardList, FlaskConical, LoaderCircle, Terminal, ChevronDown } from 'lucide-react'
+import type { Service, SymptomInput } from '../api/client'
+import { scenarios, matchingScenario } from '../api/scenarios'
 
-export function SymptomForm({ input, onChange, services, onSubmit, busy, onSample, disabled, changed }: {
+export function SymptomForm({ input, onChange, services, onSubmit, busy, disabled, changed }: {
   input: SymptomInput; onChange: (v: SymptomInput) => void; services: Service[];
-  onSubmit: () => void; busy: boolean; onSample: () => void; disabled: boolean; changed: boolean;
+  onSubmit: () => void; busy: boolean; disabled: boolean; changed: boolean;
 }) {
   const id = useId()
-  const hasSample = input.service === sample.service && input.symptoms === sample.symptoms && input.logs === sample.logs
-  return <section className="panel intake" aria-labelledby={id}>
+  return <section id="incident-details" className="panel intake" aria-labelledby={id}>
     <header className="panel-title"><div className="title-icon"><ClipboardList size={18}/></div><h2 id={id}>Incident details</h2></header>
     <form onSubmit={event => { event.preventDefault(); if (input.symptoms.trim()) onSubmit() }}>
-      <div className="form-meta"><span><FlaskConical size={13}/>Sandbox</span>
-        {hasSample ? <small className="sample-tag"><Check size={13}/>Sample incident</small> :
-          <button type="button" className="text-button" onClick={onSample} disabled={busy}><RotateCcw size={13}/>Load sample</button>}</div>
+      <div className="form-meta"><span><FlaskConical size={13}/>Sandbox</span></div>
+      <label htmlFor={id+'scenario'}>Load an incident scenario</label>
+      <div className="select-wrap"><select id={id+'scenario'} disabled={disabled || busy}
+        value={matchingScenario(input)?.id ?? ''} onChange={event => {
+          const scenario = scenarios.find(s => s.id === event.target.value)
+          if (scenario) onChange({ service: scenario.service, symptoms: scenario.symptoms, logs: scenario.logs })
+        }}>
+        <option value="" disabled>Custom incident</option>
+        {scenarios.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+      </select><ChevronDown size={15}/></div>
       <label htmlFor={id+'service'}>Reported service</label>
       <div className="select-wrap"><select id={id+'service'} value={input.service} required disabled={disabled || busy}
         onChange={event => onChange({...input, service: event.target.value})}>

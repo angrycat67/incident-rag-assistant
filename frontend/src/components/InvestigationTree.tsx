@@ -5,8 +5,8 @@ import { Empty } from './ComparableCases'
 
 type Feedback = (id: string, decision: Decision, notes: string, output: string) => Promise<void>
 const labels = { confirmed: 'Confirmed', ruled_out: 'Ruled out', pending: 'Pending' }
-function CheckDetail({node, onSource, onFeedback, disabled}: {
-  node: Hypothesis; onSource: (id:string)=>void; onFeedback: Feedback; disabled: boolean;
+function CheckDetail({node, onSource, onFeedback, disabled, observation}: {
+  node: Hypothesis; onSource: (id:string)=>void; onFeedback: Feedback; disabled: boolean; observation?: string;
 }) {
   const [notes, setNotes] = useState(node.operator_notes ?? '')
   const [output, setOutput] = useState(node.pasted_output ?? '')
@@ -28,6 +28,8 @@ function CheckDetail({node, onSource, onFeedback, disabled}: {
       <label htmlFor={'output-'+node.node_id}>Diagnostic output <span>Optional</span></label>
       <textarea id={'output-'+node.node_id} rows={2} maxLength={12000} className="output" placeholder="Paste the output you observed" value={output}
         disabled={disabled} onChange={e => setOutput(e.target.value)}/>
+      {observation && !output && <button type="button" className="text-button" disabled={disabled}
+        onClick={() => setOutput('Simulated observation\n' + observation)}>Use simulated {node.service} observation</button>}
       <label htmlFor={'notes-'+node.node_id}>Operator notes <span>Optional</span></label>
       <input id={'notes-'+node.node_id} type="text" maxLength={4000} value={notes} placeholder="Record your conclusion" disabled={disabled} onChange={e => setNotes(e.target.value)}/>
       {error && <p className="inline-error" role="alert">{error}</p>}
@@ -42,8 +44,9 @@ function CheckDetail({node, onSource, onFeedback, disabled}: {
   </div>
 }
 
-export function InvestigationTree({ nodes, onSource, onFeedback, disabled, active, busy }: {
+export function InvestigationTree({ nodes, onSource, onFeedback, disabled, active, busy, observations }: {
   nodes: RootHypothesis[]; onSource: (id:string)=>void; onFeedback: Feedback; disabled: boolean; active:boolean; busy:boolean;
+  observations?: Record<string, string | undefined>;
 }) {
   return <section id="tree" className="panel" aria-labelledby="tree-title">
     <header className="panel-title"><div className="title-icon"><ListTree size={18}/></div><h2 id="tree-title">Investigation tree</h2>
@@ -52,11 +55,11 @@ export function InvestigationTree({ nodes, onSource, onFeedback, disabled, activ
       <summary><span className="rank">{String(node.rank).padStart(2,'0')}</span><span className="node-copy"><strong>{node.hypothesis}</strong>
         <span className="node-meta"><span className={'status '+node.status}>{labels[node.status]}</span><i/> {Math.round(node.confidence * 100)}% confidence</span></span>
         <ChevronDown size={16} className="chev"/></summary>
-      <div className="node-body"><CheckDetail node={node} onSource={onSource} onFeedback={onFeedback} disabled={disabled}/>
+      <div className="node-body"><CheckDetail node={node} onSource={onSource} onFeedback={onFeedback} disabled={disabled} observation={observations?.[node.service]}/>
         {node.sub_hypotheses.length > 0 && <div className="subtree"><h4><GitBranch size={14}/>Follow-up checks</h4>
           {node.sub_hypotheses.map(child => <details className="subnode" key={child.node_id}>
             <summary><span className="node-copy"><strong>{child.hypothesis}</strong><span className={'status '+child.status}>{labels[child.status]}</span></span><ChevronDown size={15} className="chev"/></summary>
-            <CheckDetail node={child} onSource={onSource} onFeedback={onFeedback} disabled={disabled}/>
+            <CheckDetail node={child} onSource={onSource} onFeedback={onFeedback} disabled={disabled} observation={observations?.[child.service]}/>
           </details>)}</div>}
       </div>
     </details>)}</div> : <Empty title={busy ? 'Building hypotheses…' : active ? 'No grounded hypotheses' : 'Verify possible causes'}>

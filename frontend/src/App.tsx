@@ -8,6 +8,7 @@ import { ConflictAlerts } from './components/ConflictAlerts'
 import { InvestigationTree } from './components/InvestigationTree'
 import { EscalationModal } from './components/EscalationModal'
 import { SourceDialog } from './components/SourceDialog'
+import { matchingScenario } from './api/scenarios'
 
 const storageKey = 'incident-atlas.session'
 function remember(id:string) { try { sessionStorage.setItem(storageKey,id) } catch { /* Storage may be disabled. */ } }
@@ -97,7 +98,7 @@ export default function App() {
       <ServiceMapBanner service={mapped}/>
       <div className="work-grid">
         <div className="left-col"><SymptomForm input={input} onChange={setInput} services={services} onSubmit={()=>void investigate()}
-          busy={running} disabled={starting || updating || !services.length} onSample={()=>setInput({...sample})} changed={changed}/>
+          busy={running} disabled={starting || updating || !services.length} changed={changed}/>
           {workspace && <ConflictAlerts alerts={workspace.conflict_alerts} onSource={setSource}/>}
         </div>
         <div className="right-col">
@@ -105,6 +106,7 @@ export default function App() {
           {workspace?.low_precedent_warning && <div className="warning"><AlertTriangle size={18}/><div><strong>Low historical precedent</strong><p>This incident may be novel. Verify each hypothesis against current observations.</p></div></div>}
           <ComparableCases key={workspace?.session_id ?? 'draft'} cases={workspace?.comparable_cases ?? []} onSource={setSource} active={!!workspace} busy={running}/>
           <InvestigationTree key={'tree-'+(workspace?.session_id ?? 'draft')} nodes={workspace?.investigation_tree ?? []}
+            observations={current ? matchingScenario(current)?.observations : undefined}
             onSource={setSource} onFeedback={feedback} disabled={busy} active={!!workspace} busy={running}/>
         </div>
       </div>
