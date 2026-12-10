@@ -29,6 +29,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test the presentation container
+        run: |
+          docker buildx build --load --tag incident-atlas:test .
+          docker run --detach --name atlas-smoke -p 127.0.0.1:8010:8010 incident-atlas:test
+          trap 'docker logs atlas-smoke; docker rm -f atlas-smoke' EXIT
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8010/api/health | jq -e '.mode == "demo"'
+          curl --fail --silent http://127.0.0.1:8010/ | grep -q 'id="root"'
+          jq -c '.[0] | {service,symptoms,logs}' frontend/src/api/scenarios.json |
+            curl --fail-with-body --silent --json @- http://127.0.0.1:8010/api/investigate > /tmp/atlas-investigation.json
+          jq -e '(.comparable_cases | length > 0) and (.investigation_tree | length > 0)' /tmp/atlas-investigation.json
+          jq -c '{session_id,format:"json"}' /tmp/atlas-investigation.json |
+            curl --fail-with-body --silent --json @- http://127.0.0.1:8010/api/escalate |
+            jq -e '.citations | length > 0'
       - uses: docker/build-push-action@v6
         with:
           context: .
