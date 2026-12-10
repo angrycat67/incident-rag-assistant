@@ -4,6 +4,16 @@ Incident Atlas is a historical incident and runbook assistant for operations tea
 
 ![Incident Atlas showing checkout-api dependencies, incident details and ranked historical cases](docs/workspace.png)
 
+## Run with Docker
+
+```sh
+docker run --rm -p 127.0.0.1:8010:8010 ghcr.io/angrycat67/incident-rag-assistant:latest
+```
+
+Open [Incident Atlas](http://127.0.0.1:8010). Choose a sandbox scenario and select **Run investigation**. The image includes the web interface, API, synthetic corpus and demo retrieval engine. Session history lasts for the running process. Export a report before stopping the container with Ctrl+C.
+
+To build the same image from the repository, run `docker build -t incident-atlas:demo .` and use `incident-atlas:demo` as the image name. For live Qdrant retrieval and Qwen inference, follow **Run hybrid retrieval and Qwen** below.
+
 ## Quickstart
 
 Use Python 3.12, uv, and Node.js 20.19+ or 22.12+ with npm. The demo runs locally with the bundled synthetic corpus. Live retrieval additionally uses Docker Compose and Ollama.
